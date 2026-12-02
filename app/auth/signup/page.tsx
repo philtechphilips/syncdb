@@ -117,9 +117,10 @@ export default function SignupPage() {
     );
   }
 
-  const handleGoogleSignup = () => {
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/v1/auth/oauth/google`;
-  };
+  // Google sign-in is switched off for now; uncomment this and the button below to bring it back.
+  // const handleGoogleSignup = () => {
+  //   window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/v1/auth/oauth/google`;
+  // };
 
   return (
     <AuthShell>
@@ -130,6 +131,7 @@ export default function SignupPage() {
 
         <div>
           <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Google sign-in, switched off for now.
             <button
               type="button"
               onClick={handleGoogleSignup}
@@ -164,6 +166,7 @@ export default function SignupPage() {
                 <span className="bg-background px-4">Or use email</span>
               </div>
             </div>
+            */}
 
             {error && (
               <div className="p-4 rounded-xl bg-err/10 border border-err/20 flex items-start gap-3 text-err text-xs font-medium animate-in fade-in slide-in-from-top-2">
