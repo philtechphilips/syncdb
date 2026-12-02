@@ -13,6 +13,7 @@ import {
   fromEditText,
   primaryKeyColumns,
   rowKey,
+  sameValue,
   toEditText,
   whereForRow,
 } from "@/lib/cellValue";
@@ -24,6 +25,7 @@ import DataTableBody from "./DataTable/DataTableBody";
 import DataTableFooter from "./DataTable/DataTableFooter";
 import DataRowModal, { TableColumn } from "./DataTable/DataRowModal";
 import DataContextMenu from "./DataTable/DataContextMenu";
+import CellEditor from "./DataTable/CellEditor";
 import ExportModal from "./DataTable/ExportModal";
 
 interface DataTableProps {
@@ -49,8 +51,8 @@ const DataTable = ({ selectedTable }: DataTableProps) => {
   const [editingCell, setEditingCell] = useState<{
     rowKey: string;
     colName: string;
-    value: string;
-    original: string;
+    /** Where the cell is on screen, so the editor opens beside it. */
+    anchor: DOMRect;
   } | null>(null);
 
   // ── UI ─────────────────────────────────────────────────────────────────────
@@ -395,7 +397,7 @@ const DataTable = ({ selectedTable }: DataTableProps) => {
     setNullFields(next);
   };
 
-  const startEdit = (key: string, colName: string) => {
+  const startEdit = (key: string, colName: string, anchor: DOMRect) => {
     const row = findRow(key);
     const column = columnByName.get(colName);
     if (!row) return;
@@ -403,31 +405,27 @@ const DataTable = ({ selectedTable }: DataTableProps) => {
       toast.error("Generated columns can't be edited");
       return;
     }
-    const text = toEditText(row[colName], column);
-    setEditingCell({ rowKey: key, colName, value: text, original: text });
+    setEditingCell({ rowKey: key, colName, anchor });
   };
 
-  const handleSaveCell = async () => {
-    if (!editingCell || !selectedCluster || !selectedTable) return;
-    const { rowKey: key, colName, value, original } = editingCell;
+  /** Saves a value from the cell editor; true when the row was updated. */
+  const saveCell = async (value: unknown): Promise<boolean> => {
+    if (!editingCell || !selectedCluster || !selectedTable) return false;
+    const { rowKey: key, colName } = editingCell;
     const row = findRow(key);
-    if (!row || value === original) {
+    if (!row) return false;
+    if (sameValue(row[colName], value)) {
       setEditingCell(null);
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = fromEditText(value, columnByName.get(colName));
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-      return; // keep the editor open so the value can be fixed
+      return true;
     }
     try {
-      await updateRowValues(row, { [colName]: parsed });
+      await updateRowValues(row, { [colName]: value });
       setEditingCell(null);
-      toast.success("Cell updated");
+      toast.success(`${colName} updated`);
+      return true;
     } catch {
       // toast shown by api interceptor
+      return false;
     }
   };
 
@@ -657,13 +655,22 @@ const DataTable = ({ selectedTable }: DataTableProps) => {
         onContextMenu={handleContextMenu}
         editingCell={editingCell}
         onStartEdit={startEdit}
-        onEditValueChange={(val) =>
-          setEditingCell((prev) => (prev ? { ...prev, value: val } : null))
-        }
-        onSaveEdit={handleSaveCell}
-        onCancelEdit={() => setEditingCell(null)}
         activeCell={activeCell}
+        columns={columnByName}
       />
+
+      {editingCell && selectedCluster && (
+        <CellEditor
+          key={`${editingCell.rowKey}|${editingCell.colName}`}
+          name={editingCell.colName}
+          column={columnByName.get(editingCell.colName)}
+          value={findRow(editingCell.rowKey)?.[editingCell.colName]}
+          clusterId={selectedCluster.id}
+          anchor={editingCell.anchor}
+          onSave={saveCell}
+          onCancel={() => setEditingCell(null)}
+        />
+      )}
 
       <DataRowModal
         isOpen={showRowModal}

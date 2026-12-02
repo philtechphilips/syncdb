@@ -26,6 +26,16 @@ import SaveQueryDialog from "./QueryEditor/SaveQueryDialog";
 import { analyzeSql } from "@/lib/sqlSafety";
 import { useTheme } from "@/lib/theme";
 
+// Leaving the page before Monaco finishes loading cancels its loader, which
+// rejects with { type: "cancelation" } and nothing catches it. It's expected.
+if (typeof window !== "undefined") {
+  window.addEventListener("unhandledrejection", (event) => {
+    if ((event.reason as { type?: string } | null)?.type === "cancelation") {
+      event.preventDefault();
+    }
+  });
+}
+
 const QueryEditor = () => {
   const { selectedCluster, executeQuery, fetchSchema, fetchQueryLogs } =
     useClusterStore();

@@ -3,7 +3,7 @@ import { X, ArrowUpDown, Plus, FileMinus, Loader2 } from "lucide-react";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomFKSelect from "@/components/ui/CustomFKSelect";
-import { kindOf, TableColumn, toBoolean } from "@/lib/cellValue";
+import { enumOptionsOf, kindOf, TableColumn, toBoolean } from "@/lib/cellValue";
 
 export type { TableColumn } from "@/lib/cellValue";
 
@@ -89,23 +89,13 @@ const DataRowModal = ({
                 const kind = kindOf(col);
                 const isDisabled = !!col.isAutoIncrement || !!col.isGenerated;
                 const text = formData[col.name] ?? "";
-                const lowerType = col.type.toLowerCase();
 
                 const isBoolean = kind === "boolean";
                 const isDateTime = kind === "datetime" || kind === "datetimetz";
                 const isDate = kind === "date";
                 const isJson = kind === "json" || kind === "array";
 
-                let enumOptions: string[] | null = null;
-                if (lowerType === "enum" && col.fullType) {
-                  const match = col.fullType.match(/enum\((.*)\)/);
-                  if (match)
-                    enumOptions = match[1]
-                      .split(",")
-                      .map((s: string) => s.replace(/'/g, "").trim());
-                } else if (col.enumValues) {
-                  enumOptions = col.enumValues.split(",");
-                }
+                const enumOptions = enumOptionsOf(col);
 
                 return (
                   <div key={col.name} className="space-y-2 group">
@@ -205,6 +195,18 @@ const DataRowModal = ({
                           disabled={isDisabled}
                           isNull={isNull}
                         />
+                      ) : kind === "time" && !isNull ? (
+                        <input
+                          name={col.name}
+                          type="time"
+                          step={1}
+                          value={text.slice(0, 8)}
+                          onChange={(e) =>
+                            onInputChange(col.name, e.target.value)
+                          }
+                          disabled={isDisabled}
+                          className="h-10 w-full rounded-md border border-line-strong bg-background px-3 font-mono text-sm text-foreground outline-none focus:border-primary/60"
+                        />
                       ) : isJson && !isNull ? (
                         <textarea
                           name={col.name}
@@ -255,6 +257,17 @@ const DataRowModal = ({
                             }`}
                             disabled={isDisabled}
                           />
+                          {kind === "uuid" && !isNull && !isDisabled && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onInputChange(col.name, crypto.randomUUID())
+                              }
+                              className="absolute top-1/2 right-2 -translate-y-1/2 rounded px-2 py-1 text-[11px] text-muted-foreground hover:bg-ink/[0.06] hover:text-foreground"
+                            >
+                              Generate
+                            </button>
+                          )}
                           {isNull && (
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 animate-in fade-in slide-in-from-right-2">
                               <span className="text-[11px] font-medium text-warn/40">

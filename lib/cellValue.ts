@@ -179,3 +179,17 @@ export function changedFields(original: Row, edited: Row): Row {
   }
   return out;
 }
+
+/** Allowed values of an enum column (Postgres enum types and MySQL ENUM), or null. */
+export function enumOptionsOf(column?: TableColumn): string[] | null {
+  if (!column) return null;
+  if (column.enumValues) return column.enumValues.split(",");
+  const m = /^enum\((.*)\)$/i.exec(column.fullType ?? "");
+  if (!m) return null;
+  return [...m[1].matchAll(/'((?:[^']|'')*)'/g)].map((x) =>
+    x[1].replace(/''/g, "'"),
+  );
+}
+
+export const isReference = (column?: TableColumn) =>
+  !!column?.referencedTable && !!column?.referencedColumn;

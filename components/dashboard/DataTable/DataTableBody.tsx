@@ -1,6 +1,6 @@
 import React from "react";
-import { Maximize2, MoreHorizontal } from "lucide-react";
-import { displayValue } from "@/lib/cellValue";
+import { KeyRound, Link2, Maximize2, MoreHorizontal } from "lucide-react";
+import { displayValue, isReference, type TableColumn } from "@/lib/cellValue";
 
 interface DataTableBodyProps {
   rows: Record<string, unknown>[];
@@ -12,16 +12,12 @@ interface DataTableBodyProps {
   onToggleAll: () => void;
   onOpenUpdateModal: (row: Record<string, unknown>) => void;
   onContextMenu: (e: React.MouseEvent, rowKey: string, colName: string) => void;
-  editingCell: {
-    rowKey: string;
-    colName: string;
-    value: string;
-  } | null;
-  onStartEdit: (rowKey: string, colName: string) => void;
-  onEditValueChange: (val: string) => void;
-  onSaveEdit: () => void;
-  onCancelEdit: () => void;
+  editingCell: { rowKey: string; colName: string } | null;
+  /** Opens the editor for a cell; `anchor` is the cell's position on screen. */
+  onStartEdit: (rowKey: string, colName: string, anchor: DOMRect) => void;
   activeCell: { rowKey: string; colName: string } | null;
+  /** Column details by name, for the header (type, key, reference). */
+  columns: Map<string, TableColumn>;
 }
 
 const DataTableBody = ({
@@ -35,10 +31,8 @@ const DataTableBody = ({
   onContextMenu,
   editingCell,
   onStartEdit,
-  onEditValueChange,
-  onSaveEdit,
-  onCancelEdit,
   activeCell,
+  columns,
 }: DataTableBodyProps) => {
   const [columnWidths, setColumnWidths] = React.useState<
     Record<string, number>
@@ -80,21 +74,42 @@ const DataTableBody = ({
             </th>
             <th className="h-9 w-9 border-r border-border"></th>
             {rows.length > 0 &&
-              Object.keys(rows[0]).map((col) => (
-                <th
-                  key={col}
-                  style={{ width: columnWidths[col] || 150 }}
-                  className="h-9 px-3 text-xs font-medium text-muted-foreground border-r border-border last:border-0 relative group/header font-mono"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="truncate">{col}</span>
-                    <div
-                      onMouseDown={(e) => startResize(e, col)}
-                      className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-primary/50 transition-colors z-20 active:bg-primary"
-                    />
-                  </div>
-                </th>
-              ))}
+              Object.keys(rows[0]).map((col) => {
+                const meta = columns.get(col);
+                return (
+                  <th
+                    key={col}
+                    style={{ width: columnWidths[col] || 150 }}
+                    title={
+                      meta && isReference(meta)
+                        ? `${col} → ${meta.referencedTable}.${meta.referencedColumn}`
+                        : undefined
+                    }
+                    className="h-9 px-3 text-xs font-medium text-muted-foreground border-r border-border last:border-0 relative group/header"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {meta?.columnKey === "PRI" && (
+                        <KeyRound className="h-3 w-3 shrink-0 text-warn" />
+                      )}
+                      {meta && isReference(meta) && (
+                        <Link2 className="h-3 w-3 shrink-0 text-accent-fg" />
+                      )}
+                      <span className="truncate font-mono text-foreground/90">
+                        {col}
+                      </span>
+                      {meta && (
+                        <span className="ml-auto shrink-0 truncate font-mono text-[10px] font-normal text-subtle">
+                          {meta.type}
+                        </span>
+                      )}
+                      <div
+                        onMouseDown={(e) => startResize(e, col)}
+                        className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-primary/50 transition-colors z-20 active:bg-primary"
+                      />
+                    </div>
+                  </th>
+                );
+              })}
             <th className="h-9 w-10"></th>
           </tr>
         </thead>
@@ -132,35 +147,24 @@ const DataTableBody = ({
                     <td
                       key={col}
                       onContextMenu={(e) => onContextMenu(e, rowId, col)}
-                      onDoubleClick={() => onStartEdit(rowId, col)}
+                      onDoubleClick={(e) =>
+                        onStartEdit(
+                          rowId,
+                          col,
+                          e.currentTarget.getBoundingClientRect(),
+                        )
+                      }
                       style={{ width: columnWidths[col] || 150 }}
                       className={`h-9 max-w-0 px-3 font-mono text-xs border-r border-border last:border-0 relative cursor-pointer select-none text-foreground/80 ${isNull ? "italic text-subtle" : ""} ${
-                        activeCell?.rowKey === rowId &&
-                        activeCell?.colName === col
-                          ? "outline outline-1 outline-primary/30 bg-primary/5 z-10"
-                          : ""
+                        isEditing
+                          ? "outline outline-2 -outline-offset-2 outline-primary bg-primary/5 z-10"
+                          : activeCell?.rowKey === rowId &&
+                              activeCell?.colName === col
+                            ? "outline outline-1 outline-primary/30 bg-primary/5 z-10"
+                            : ""
                       }`}
                     >
-                      {isEditing ? (
-                        <div className="absolute inset-0 z-50 bg-card border border-primary shadow-xl rounded flex items-center p-0.5 animate-in zoom-in-95 duration-150">
-                          <textarea
-                            autoFocus
-                            className="w-full h-full bg-transparent border-none outline-none text-xs text-foreground px-2 py-1 resize-none font-mono cursor-text"
-                            value={editingCell?.value}
-                            onChange={(e) => onEditValueChange(e.target.value)}
-                            onBlur={onSaveEdit}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" && !e.shiftKey) {
-                                e.preventDefault();
-                                onSaveEdit();
-                              }
-                              if (e.key === "Escape") {
-                                onCancelEdit();
-                              }
-                            }}
-                          />
-                        </div>
-                      ) : col === "status" ? (
+                      {col === "status" ? (
                         <div className="flex items-center gap-2">
                           <div
                             className={`h-1.5 w-1.5 rounded-full ${row[col] === "Active" ? "bg-primary" : "bg-ink/20"}`}
