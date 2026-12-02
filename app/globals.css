@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
-/* `dark:` follows the theme chosen on <html data-theme>, not only the OS setting. */
+/* The app is dark only: <html data-theme="dark"> is fixed in app/layout.tsx. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
  * Quiet palette: plain surfaces, hairline borders and a single indigo accent
- * for buttons and links. Light by default; [data-theme="dark"] below swaps
- * every token, so the UI reads only from these.
+ * for buttons and links. The base values are the old light theme;
+ * [data-theme="dark"] below, always set, swaps every token.
  */
 @theme static {
   --color-bg: #ffffff;

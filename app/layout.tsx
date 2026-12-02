@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { themeScript } from "@/lib/theme-script";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,10 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f6f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
-  ],
+  themeColor: "#0a0a0b",
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -117,7 +114,7 @@ export const metadata: Metadata = {
   },
 };
 
-import { ThemedToaster } from "@/components/ui/ThemedToaster";
+import { Toaster } from "sonner";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 export default function RootLayout({
@@ -126,18 +123,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // data-theme is set before paint by themeScript, so React must accept the DOM value.
+    // The app is dark only.
     <html
       lang="en"
-      data-theme="light"
-      suppressHydrationWarning
+      data-theme="dark"
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body>
-        <ThemedToaster />
+        <Toaster position="top-right" theme="dark" richColors closeButton />
         <ConfirmationModal />
         {children}
       </body>

@@ -24,7 +24,6 @@ import QueryResultsArea from "./QueryEditor/QueryResultsArea";
 import SavedQueriesSidebar from "./QueryEditor/SavedQueriesSidebar";
 import SaveQueryDialog from "./QueryEditor/SaveQueryDialog";
 import { analyzeSql } from "@/lib/sqlSafety";
-import { useTheme } from "@/lib/theme";
 
 // Leaving the page before Monaco finishes loading cancels its loader, which
 // rejects with { type: "cancelation" } and nothing catches it. It's expected.
@@ -44,16 +43,11 @@ const QueryEditor = () => {
   const monaco = useMonaco();
 
   const settings = user?.settings || {};
-  const theme = useTheme();
-  // "synq-dark" was the old default; anyone on it follows the app theme now.
+  // "auto" (and the older "synq-light") mean the app's own dark theme.
   const editorTheme =
-    !settings.monacoTheme ||
-    settings.monacoTheme === "auto" ||
-    settings.monacoTheme === "synq-dark"
-      ? theme === "dark"
-        ? "synq-dark"
-        : "synq-light"
-      : settings.monacoTheme;
+    settings.monacoTheme === "monokai" || settings.monacoTheme === "github-dark"
+      ? settings.monacoTheme
+      : "synq-dark";
 
   const {
     queries,
@@ -145,24 +139,6 @@ const QueryEditor = () => {
   }, [selectedCluster, fetchSchema]);
 
   const defineThemes = (monaco: Monaco) => {
-    monaco.editor.defineTheme("synq-light", {
-      base: "vs",
-      inherit: true,
-      rules: [
-        { token: "keyword", foreground: "cf222e" },
-        { token: "string", foreground: "0a3069" },
-        { token: "comment", foreground: "6e7781" },
-        { token: "number", foreground: "0550ae" },
-      ],
-      colors: {
-        "editor.background": "#ffffff",
-        "editor.foreground": "#24292f",
-        "editorCursor.foreground": "#4338ca",
-        "editor.lineHighlightBackground": "#f7f7f8",
-        "editorLineNumber.foreground": "#a1a1aa",
-      },
-    });
-
     monaco.editor.defineTheme("synq-dark", {
       base: "vs-dark",
       inherit: true,

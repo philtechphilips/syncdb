@@ -43,7 +43,15 @@ export interface User {
   role: string;
   profile_picture?: string;
   settings?: UserSettings;
+  email_verified?: boolean;
+  two_factor_enabled?: boolean;
 }
+
+/** A password sign-in either finishes, or needs an authenticator code. */
+export type LoginResult = { mfaToken?: string };
+
+/** Sent when two-factor login is switched on; each code works once. */
+export type TwoFactorSetup = { secret: string; otpauthUrl: string };
 
 interface AuthState {
   user: User | null;
@@ -56,7 +64,11 @@ interface AuthState {
   setSession: (access: string, user?: User | null) => void;
   setUser: (user: User | null) => void;
 
-  login: (credentials: Record<string, unknown>) => Promise<void>;
+  login: (credentials: Record<string, unknown>) => Promise<LoginResult>;
+  /** Second sign-in step. Without a token the API reads its MFA cookie (Google sign-in). */
+  verifyTwoFactor: (code: string, mfaToken?: string) => Promise<void>;
+  verifyEmail: (token: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
   register: (data: Record<string, unknown>) => Promise<Record<string, unknown>>;
   /** Clears local state and ends the session on the server. */
   logout: () => void;
@@ -76,7 +88,13 @@ interface AuthState {
   }) => Promise<void>;
   updateSettings: (settings: UserSettings) => Promise<void>;
 
-  fetchAgentKey: () => Promise<{ agentKey: string }>;
+  setupTwoFactor: () => Promise<TwoFactorSetup>;
+  /** Returns the recovery codes, shown once. */
+  enableTwoFactor: (code: string) => Promise<string[]>;
+  disableTwoFactor: (code: string) => Promise<void>;
+
+  /** The key itself is never returned again after it's issued. */
+  fetchAgentKey: () => Promise<{ hasKey: boolean }>;
   rotateAgentKey: () => Promise<{ agentKey: string }>;
   fetchAgentStatus: () => Promise<{
     connected: boolean;
@@ -132,7 +150,34 @@ export const useAuthStore = create<AuthState>()(
       login: async (credentials) => {
         set({ isLoading: true, error: null });
         try {
-          const res = await api.post("/v1/auth/login", credentials);
+          // The page shows the error itself; a 401 here is a wrong password,
+          // not an expired session, so skip the refresh-and-retry too.
+          const res = await api.post("/v1/auth/login", credentials, {
+            _skipToast: true,
+            _retry: true,
+          });
+          if (res.data.mfa_required) {
+            set({ isLoading: false });
+            return { mfaToken: res.data.mfa_token as string };
+          }
+          const { user, access_token } = res.data;
+          set({ user, access_token, isAuthenticated: true, isLoading: false });
+          scheduleProactiveRefresh(access_token);
+          return {};
+        } catch (error: unknown) {
+          set({ isLoading: false, error: getErrorMessage(error) });
+          throw error;
+        }
+      },
+
+      verifyTwoFactor: async (code, mfaToken) => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await api.post(
+            "/v1/auth/2fa/verify",
+            { code, ...(mfaToken ? { mfa_token: mfaToken } : {}) },
+            { _skipToast: true, _retry: true },
+          );
           const { user, access_token } = res.data;
           set({ user, access_token, isAuthenticated: true, isLoading: false });
           scheduleProactiveRefresh(access_token);
@@ -140,6 +185,24 @@ export const useAuthStore = create<AuthState>()(
           set({ isLoading: false, error: getErrorMessage(error) });
           throw error;
         }
+      },
+
+      verifyEmail: async (token) => {
+        await api.post(
+          "/v1/auth/verify-email",
+          { token },
+          { _skipToast: true, _retry: true },
+        );
+        const user = get().user;
+        if (user) set({ user: { ...user, email_verified: true } });
+      },
+
+      resendVerification: async (email) => {
+        await api.post(
+          "/v1/auth/resend-verification",
+          { email },
+          { _skipToast: true, _retry: true },
+        );
       },
 
       register: async (data) => {
@@ -276,6 +339,34 @@ export const useAuthStore = create<AuthState>()(
           set({ isLoading: false, error: getErrorMessage(error) });
           throw error;
         }
+      },
+
+      // ── Two-factor login ────────────────────────────────────────────────────
+
+      setupTwoFactor: async () => {
+        const res = await api.post(
+          "/v1/auth/2fa/setup",
+          {},
+          { _skipToast: true },
+        );
+        return res.data;
+      },
+
+      enableTwoFactor: async (code) => {
+        const res = await api.post(
+          "/v1/auth/2fa/enable",
+          { code },
+          { _skipToast: true },
+        );
+        const user = get().user;
+        if (user) set({ user: { ...user, two_factor_enabled: true } });
+        return res.data.recoveryCodes;
+      },
+
+      disableTwoFactor: async (code) => {
+        await api.post("/v1/auth/2fa/disable", { code }, { _skipToast: true });
+        const user = get().user;
+        if (user) set({ user: { ...user, two_factor_enabled: false } });
       },
 
       // ── Agent ───────────────────────────────────────────────────────────────

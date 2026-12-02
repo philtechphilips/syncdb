@@ -19,12 +19,14 @@ export function EngineIcon({
   icon: string;
   className?: string;
 }) {
+  // MySQL's dark blue all but disappears on the dark theme; lift it.
+  const lift = icon.startsWith("mysql/") ? " brightness-[1.9]" : "";
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={`https://cdn.jsdelivr.net/gh/devicons/devicon/icons/${icon}`}
       alt=""
-      className={className}
+      className={className + lift}
       loading="lazy"
     />
   );

@@ -178,8 +178,8 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
           onClose={() => setIsConnectOpen(false)}
         />
 
-        {/* First-run Onboarding Wizard */}
-        {showOnboarding && (
+        {/* First-run Onboarding Wizard (not over settings, which open without a database) */}
+        {showOnboarding && !pathname.startsWith("/dashboard/settings") && (
           <OnboardingWizard onDismiss={() => setShowOnboarding(false)} />
         )}
       </div>

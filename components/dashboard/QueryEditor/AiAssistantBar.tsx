@@ -102,10 +102,10 @@ const AiAssistantBar = ({
             <div className="flex items-center gap-2 text-[11px] font-medium text-accent-fg animate-pulse whitespace-nowrap">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {mode === "generate"
-                ? "ENGINEERING SQL..."
+                ? "Writing SQL…"
                 : mode === "explain"
-                  ? "ANALYZING..."
-                  : "AUDITING PERFORMANCE..."}
+                  ? "Explaining…"
+                  : "Checking performance…"}
             </div>
           ) : (
             <div className="flex items-center gap-3">
@@ -125,6 +125,10 @@ const AiAssistantBar = ({
           )}
         </div>
       </div>
+      <p className="max-w-7xl mx-auto px-6 pb-2 -mt-1 text-[11px] text-subtle">
+        Sent to OpenAI: your request, the SQL in the editor, and table and
+        column names (turn that off in Project settings). Row data never is.
+      </p>
     </div>
   );
 };

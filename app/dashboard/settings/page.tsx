@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { UI_CLASSES } from "@/lib/constants";
 import { SettingsSection, SettingsLabel } from "@/components/ui/SettingsUI";
+import { TwoFactorSection } from "@/components/dashboard/settings/TwoFactorSection";
 
 // ── Profile Section ───────────────────────────────────────────────────────────
 
@@ -306,6 +307,7 @@ export default function SettingsPage() {
 
         <ProfileSection />
         <PasswordSection />
+        <TwoFactorSection />
         <DangerSection />
       </div>
     </div>

@@ -13,6 +13,7 @@ import {
   Laptop,
   Terminal,
   RefreshCw,
+  Copy,
 } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { toast } from "sonner";
@@ -32,6 +33,9 @@ const LocalAgentSection = () => {
   const [connected, setConnected] = React.useState<boolean>(false);
   const [rotating, setRotating] = React.useState(false);
   const [confirmRotate, setConfirmRotate] = React.useState(false);
+  // Only a hash is stored, so a new key can be shown this once.
+  const [newKey, setNewKey] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     fetchAgentStatus()
@@ -48,11 +52,13 @@ const LocalAgentSection = () => {
     setConfirmRotate(false);
     setRotating(true);
     try {
-      await rotateAgentKey();
+      const { agentKey } = await rotateAgentKey();
       setConnected(false);
+      setNewKey(agentKey);
+      setCopied(false);
       toast.success("Agent key rotated", {
         description:
-          "The old key is now invalid. Run `npx synqdb-agent login` to re-authenticate.",
+          "The old key no longer works. Run `synqdb-agent login` again, or use the new key below.",
       });
     } catch {
       toast.error("Failed to rotate key");
@@ -141,6 +147,41 @@ const LocalAgentSection = () => {
             {confirmRotate ? "Click again to confirm" : "Rotate Key"}
           </button>
         </div>
+
+        {newKey && (
+          <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3 space-y-2">
+            <p className="text-[11px] text-muted-foreground">
+              New key for servers and CI (<code>SYNQDB_AGENT_KEY</code>). Copy
+              it now: it won&apos;t be shown again.
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-bg-200 px-2.5 py-1.5 font-mono text-[11px] text-foreground">
+                {newKey}
+              </code>
+              <button
+                onClick={() => {
+                  void navigator.clipboard.writeText(newKey).then(() => {
+                    setCopied(true);
+                  });
+                }}
+                className="flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border border-line-strong text-foreground hover:bg-bg-300 transition-colors"
+              >
+                {copied ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </button>
+              <button
+                onClick={() => setNewKey(null)}
+                className="text-[11px] text-subtle hover:text-foreground px-1.5"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </SettingsSection>
   );
@@ -252,8 +293,8 @@ export default function ProjectSettingsPage() {
                 </div>
               </div>
               <SettingsToggle
-                label="Automatic Contextual Learning"
-                description="Include schema metadata in all AI prompts for highly accurate SQL generation."
+                label="Send schema with AI prompts"
+                description="Include table and column names (never row data) so generated SQL matches your schema. Prompts are processed by OpenAI."
                 enabled={settings.aiContextEnabled}
                 onChange={(v) => update("aiContextEnabled", v)}
               />
@@ -330,13 +371,14 @@ export default function ProjectSettingsPage() {
                   <select
                     className={UI_CLASSES.select}
                     value={
-                      settings.monacoTheme === "synq-dark"
-                        ? "auto"
-                        : settings.monacoTheme
+                      settings.monacoTheme === "monokai" ||
+                      settings.monacoTheme === "github-dark"
+                        ? settings.monacoTheme
+                        : "auto"
                     }
                     onChange={(e) => update("monacoTheme", e.target.value)}
                   >
-                    <option value="auto">Match app theme</option>
+                    <option value="auto">SynqDB Dark</option>
                     <option value="monokai">Monokai Legend</option>
                     <option value="github-dark">GitHub Dark</option>
                   </select>

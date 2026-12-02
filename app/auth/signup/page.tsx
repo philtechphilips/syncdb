@@ -9,6 +9,7 @@ import {
   User,
   Eye,
   EyeOff,
+  MailCheck,
   CheckCircle2,
   Loader2,
   AlertCircle,
@@ -18,8 +19,14 @@ import { useAuthStore } from "@/store/useAuthStore";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { register, isLoading, error, clearError, isAuthenticated } =
-    useAuthStore();
+  const {
+    register,
+    resendVerification,
+    isLoading,
+    error,
+    clearError,
+    isAuthenticated,
+  } = useAuthStore();
 
   React.useEffect(() => {
     if (isAuthenticated) {
@@ -31,43 +38,80 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  // After sign-up: whether the confirmation email went out.
+  const [created, setCreated] = useState<{ emailSent: boolean } | null>(null);
+  const [resent, setResent] = useState<"idle" | "sending" | "sent">("idle");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await register({
+      const res = await register({
         full_name: fullName,
         email,
         password,
       });
-      setIsSuccess(true);
-      setTimeout(() => {
-        router.push("/auth/login");
-      }, 3000);
+      setCreated({ emailSent: res.email_sent !== false });
     } catch {
       // Error is handled by the store
     }
   };
 
-  if (isSuccess) {
+  const handleResend = async () => {
+    setResent("sending");
+    try {
+      await resendVerification(email);
+    } finally {
+      setResent("sent");
+    }
+  };
+
+  if (created) {
     return (
       <AuthShell>
         <div>
           <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 mb-6">
-            <CheckCircle2 className="h-7 w-7 text-accent-fg" />
+            <MailCheck className="h-7 w-7 text-accent-fg" />
           </div>
-          <h2 className="font-display text-[40px] leading-[1.05] tracking-[-0.03em] text-foreground mb-3">
-            Welcome aboard!
-          </h2>
-          <p className="text-muted-foreground mb-8 leading-relaxed">
-            Your account has been created successfully. We&apos;re redirecting
-            you to the sign-in page to start your journey.
-          </p>
+          <AuthHeading title="Check your email">
+            {created.emailSent ? (
+              <>
+                We sent a confirmation link to{" "}
+                <span className="text-foreground">{email}</span>. Open it to
+                confirm your address, then sign in.
+              </>
+            ) : (
+              <>
+                Your account is ready, but we couldn&apos;t send the
+                confirmation email to{" "}
+                <span className="text-foreground">{email}</span> just now. Try
+                sending it again.
+              </>
+            )}
+          </AuthHeading>
 
-          <div className="flex">
-            <Loader2 className="h-6 w-6 text-accent-fg animate-spin" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/auth/login"
+              className="h-11 px-6 rounded-full bg-primary text-white font-medium text-[15px] hover:bg-primary-hover transition-colors inline-flex items-center"
+            >
+              Go to sign in
+            </Link>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resent !== "idle"}
+              className="h-11 px-5 rounded-full bg-sand-2 text-[15px] font-medium text-foreground hover:bg-ink/[0.08] transition-colors inline-flex items-center gap-2 disabled:opacity-60"
+            >
+              {resent === "sending" && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
+              {resent === "sent" ? "Sent again" : "Resend email"}
+            </button>
           </div>
+          <p className="mt-8 text-[13px] text-subtle">
+            The link works for 24 hours. Check your spam folder if it
+            doesn&apos;t arrive in a few minutes.
+          </p>
         </div>
       </AuthShell>
     );

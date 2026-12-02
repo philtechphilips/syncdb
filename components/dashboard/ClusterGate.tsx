@@ -8,7 +8,9 @@ import {
   ArrowRight,
   LogOut,
   Pencil,
+  Settings,
 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useClusterStore, Cluster } from "@/store/useClusterStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { SynqLogo } from "@/components/ui/SynqLogo";
@@ -25,6 +27,12 @@ export default function ClusterGate({
   const { logout } = useAuthStore();
   const [isConnectOpen, setIsConnectOpen] = useState(false);
   const [editingCluster, setEditingCluster] = useState<Cluster | null>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  // Account and project settings don't need a database, so they stay
+  // reachable before the first connection (e.g. to turn on two-factor login).
+  if (pathname.startsWith("/dashboard/settings")) return <>{children}</>;
 
   // Loading state for initial fetch
   if (isLoading && clusters.length === 0) {
@@ -162,6 +170,13 @@ export default function ClusterGate({
           )}
 
           <div className="flex items-center gap-8 pt-6 border-t border-border w-full justify-center">
+            <button
+              onClick={() => router.push("/dashboard/settings")}
+              className="flex items-center gap-2 text-subtle hover:text-foreground transition-colors"
+            >
+              <Settings className="h-4 w-4" />
+              <span className="text-[11px] font-medium">Account settings</span>
+            </button>
             <button
               onClick={logout}
               className="flex items-center gap-2 text-subtle hover:text-err transition-colors"

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { motion, useInView } from "framer-motion";
 import { Check, Github, Linkedin, Twitter } from "lucide-react";
 import { Logotype } from "@/components/ui/SynqLogo";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { EASE, Reveal, WordsIn, pill } from "./motion";
 import { Window } from "./mockups";
 
@@ -392,7 +391,6 @@ export function Closing({ onLaunch }: { onLaunch: () => void }) {
 
         <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 py-6 text-[13px] text-white/60">
           <p>© {new Date().getFullYear()} SynqDB. All rights reserved.</p>
-          <ThemeToggle className="border-white/25 [&_button]:text-white/70 [&_button[aria-checked=true]]:bg-white/20 [&_button[aria-checked=true]]:text-white" />
         </div>
 
         <motion.p

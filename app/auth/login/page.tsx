@@ -3,14 +3,22 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { TwoFactorForm } from "@/components/auth/TwoFactorForm";
 import { useAuthStore } from "@/store/useAuthStore";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isLoading, error, clearError, isAuthenticated } =
-    useAuthStore();
+  const {
+    login,
+    resendVerification,
+    isLoading,
+    error,
+    clearError,
+    isAuthenticated,
+  } = useAuthStore();
 
   // `?redirect=` (only same-site paths) and `?error=` from the OAuth flow.
   const [redirectTo] = useState(() => {
@@ -34,16 +42,58 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  // Set when the password was right but an authenticator code is needed.
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  // Set when the account's email address isn't confirmed yet.
+  const [unverified, setUnverified] = useState(false);
+  const [resent, setResent] = useState<"idle" | "sending" | "sent">("idle");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUnverified(false);
+    setResent("idle");
     try {
-      await login({ email, password });
+      const result = await login({ email, password });
+      if (result.mfaToken) {
+        setMfaToken(result.mfaToken);
+        return;
+      }
       router.push(redirectTo);
-    } catch {
-      // Error is handled by the store
+    } catch (err) {
+      // The store keeps the message; this only adds the resend option.
+      if (
+        axios.isAxiosError(err) &&
+        err.response?.data?.code === "EMAIL_NOT_VERIFIED"
+      ) {
+        setUnverified(true);
+      }
     }
   };
+
+  const handleResend = async () => {
+    setResent("sending");
+    try {
+      await resendVerification(email);
+    } finally {
+      setResent("sent");
+    }
+  };
+
+  if (mfaToken) {
+    return (
+      <AuthShell>
+        <TwoFactorForm
+          mfaToken={mfaToken}
+          onDone={() => router.push(redirectTo)}
+          onCancel={() => {
+            setMfaToken(null);
+            setPassword("");
+            clearError();
+          }}
+        />
+      </AuthShell>
+    );
+  }
 
   const handleGoogleLogin = () => {
     window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/v1/auth/oauth/google`;
@@ -96,9 +146,33 @@ export default function LoginPage() {
             {error && (
               <div className="p-4 rounded-xl bg-err/10 border border-err/20 flex items-start gap-3 text-err text-xs font-medium animate-in fade-in slide-in-from-top-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <div className="flex-1 flex justify-between items-center">
-                  <span>{error}</span>
-                  <button onClick={clearError} className="hover:text-err">
+                <div className="flex-1 flex justify-between items-center gap-3">
+                  <div>
+                    <span>{error}</span>
+                    {unverified && (
+                      <button
+                        type="button"
+                        onClick={handleResend}
+                        disabled={resent !== "idle"}
+                        className="mt-2 block text-accent-fg hover:underline disabled:no-underline disabled:opacity-80"
+                      >
+                        {resent === "sent"
+                          ? "Sent. Check your inbox."
+                          : resent === "sending"
+                            ? "Sending…"
+                            : "Resend the confirmation email"}
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearError();
+                      setUnverified(false);
+                    }}
+                    className="hover:text-err"
+                    aria-label="Dismiss"
+                  >
                     ✕
                   </button>
                 </div>

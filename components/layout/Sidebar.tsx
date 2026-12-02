@@ -34,7 +34,6 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useClusterStore, Cluster } from "@/store/useClusterStore";
 import { useModalStore } from "@/store/useModalStore";
 import { SynqLogo } from "@/components/ui/SynqLogo";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 const Sidebar = ({
@@ -473,11 +472,6 @@ const Sidebar = ({
 
         {isUserMenuOpen && (
           <div className="absolute bottom-[calc(100%-4px)] left-2 right-2 z-50 rounded-xl border border-line-strong bg-card p-1.5 shadow-[0_16px_48px_rgb(0_0_0/0.08)]">
-            <div className="flex items-center justify-between px-2.5 py-1.5">
-              <span className="text-xs text-subtle">Theme</span>
-              <ThemeToggle />
-            </div>
-            <div className="h-px bg-border my-1.5"></div>
             <button
               onClick={() => {
                 router.push("/dashboard/settings");
